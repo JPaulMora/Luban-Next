@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { shallowEqual, useDispatch, useSelector } from 'react-redux';
 import { useHistory, withRouter } from 'react-router-dom';
 
+import { gerberAcceptList } from '../../../../shared/lib/gerber/extensions';
 import { HEAD_TYPE_ENV_NAME, LEFT_EXTRUDER, PRINTING_MANAGER_TYPE_MATERIAL } from '../../../constants';
 import { HEAD_PRINTING, isDualExtruder } from '../../../constants/machines';
 import { actions as appGlobalActions } from '../../../flux/app-global';
@@ -567,7 +568,7 @@ const Printing: React.FC<PrintMainPageProps> = ({ location }) => {
 
     const onDropRejected = useCallback(() => {
         const title = i18n._('key-Printing/Page-Warning');
-        const body = i18n._('key-Printing/Page-Only STL/OBJ files are supported.');
+        const body = i18n._('key-Printing/Page-Only STL, OBJ, 3MF, AMF, and Gerber files are supported.');
         modal({
             title: title,
             cancelTitle: i18n._('key-Workspace/WorkflowControl-Close'),
@@ -635,8 +636,8 @@ const Printing: React.FC<PrintMainPageProps> = ({ location }) => {
             <Dropzone
                 multiple
                 disabled={false}
-                accept=".stl, .obj, .3mf, .amf"
-                dragEnterMsg={i18n._('key-Printing/Page-Drop an STL/OBJ file here.')}
+                accept={`.stl, .obj, .3mf, .amf, ${gerberAcceptList()}`}
+                dragEnterMsg={i18n._('key-Printing/Page-Drop an STL, OBJ, or Gerber file here.')}
                 onDropAccepted={onDropAccepted}
                 onDropRejected={onDropRejected}
             >

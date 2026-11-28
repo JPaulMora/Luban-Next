@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { shallowEqual, useDispatch, useSelector } from 'react-redux';
 
+import { gerberAcceptList } from '../../../../shared/lib/gerber/extensions';
 import { EPSILON, HEAD_PRINTING } from '../../../constants';
 import { isDualExtruder } from '../../../constants/machines';
 import { actions as printingActions } from '../../../flux/printing';
@@ -230,7 +231,7 @@ function VisualizerLeftBar(
             <input
                 ref={fileInput}
                 type="file"
-                accept=".stl, .obj, .3mf, .amf"
+                accept={`.stl, .obj, .3mf, .amf, ${gerberAcceptList()}`}
                 className="display-none"
                 multiple
                 onChange={actions.onChangeFile}

@@ -15,8 +15,6 @@ import {
     MAX_LASER_CNC_CANVAS_SCALE,
     MIN_LASER_CNC_CANVAS_SCALE,
     PAGE_EDITOR,
-    PROCESS_MODE_GREYSCALE,
-    PROCESS_MODE_VECTOR,
     Page,
     SELECTEVENT,
     VISUALIZER_CAMERA_HEIGHT
@@ -25,7 +23,9 @@ import { Origin, Workpiece, WorkpieceShape, convertMaterialsToWorkpiece } from '
 import { actions as editorActions } from '../../../flux/editor';
 import { actions as operationHistoryActions } from '../../../flux/operation-history';
 import { actions as laserActions } from '../../../flux/laser';
+import { gerberAcceptList, isGerberFilename } from '../../../../shared/lib/gerber/extensions';
 import i18n from '../../../lib/i18n';
+import { getUploadModeByFilename } from '../../../lib/units';
 import modal from '../../../lib/modal';
 import { humanReadableTime } from '../../../lib/time-utils';
 import UniApi from '../../../lib/uni-api';
@@ -192,7 +192,7 @@ class Visualizer extends React.Component<VisualizerProps> {
 
     private fileInfo = React.createRef();
 
-    private uploadExts = '.svg, .png, .jpg, .jpeg, .bmp, .dxf';
+    private uploadExts = `.svg, .png, .jpg, .jpeg, .bmp, .dxf, ${gerberAcceptList()}`;
 
     private allowedFiles = '';
 
@@ -229,14 +229,7 @@ class Visualizer extends React.Component<VisualizerProps> {
                 });
                 return;
             }
-            let uploadMode;
-            if (extname === '.svg') {
-                uploadMode = PROCESS_MODE_VECTOR;
-            } else if (extname === '.dxf') {
-                uploadMode = PROCESS_MODE_VECTOR;
-            } else {
-                uploadMode = PROCESS_MODE_GREYSCALE;
-            }
+            const uploadMode = getUploadModeByFilename(file.name);
             this.setState({
                 file,
                 uploadMode
@@ -251,7 +244,7 @@ class Visualizer extends React.Component<VisualizerProps> {
                         body: i18n._('Failed to import this object. \nPlease select a supported file format.')
                     });
                 });
-            } else if (extname === '.dxf' || extname === '.svg' || extname === '.png' || extname === '.jpg' || extname === '.jpeg' || extname === '.jpeg, .bmp') {
+            } else if (extname === '.dxf' || extname === '.svg' || isGerberFilename(file.name) || extname === '.png' || extname === '.jpg' || extname === '.jpeg' || extname === '.bmp') {
                 const fileInfo = await this.props.checkIsOversizeImage(file, () => {
                     modal({
                         cancelTitle: i18n._('key-Laser/Edit/ContextMenu-Close'),

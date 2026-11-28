@@ -755,7 +755,7 @@ export const actions = {
                     isLimit
                 })
             );
-            if (headType === HEAD_CNC && Array.isArray(warnings)) {
+            if ((headType === HEAD_CNC || headType === HEAD_LASER) && Array.isArray(warnings)) {
                 warnings.forEach((message) => {
                     toast(makeSceneToast('warning', message));
                 });

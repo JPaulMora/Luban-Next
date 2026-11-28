@@ -7,9 +7,11 @@ Luban Next
 
 ### Gerber isolation
 
-CNC accepts a Gerber copper layer (`.gbr`, `.gtl`, `.gbl`, and the other common copper extensions). The canvas shows the copper. The toolpath is one pass down each clearance, offset by the carving V-bit width at the target depth. If that width is wider than a gap, Luban Next warns before the cut.
+Laser and CNC accept a Gerber copper layer (`.gbr`, `.gtl`, `.gbl`, and the other common copper extensions). The canvas shows the copper. On laser that picture is the pattern, so a toolpath can burn a resist for chemical etching. On CNC the toolpath is one pass down each clearance, offset by the carving V-bit width at the target depth. If that width is wider than a gap, Luban Next warns before the cut.
 
-Under Target Depth, a Gerber offers the deepest 0.1 mm step that still fits the finest gap on the board. Click the number to use it.
+Under CNC Target Depth, a Gerber offers the deepest 0.1 mm step that still fits the finest gap on the board. Click the number to use it.
+
+3D printing accepts the same Gerber files. It builds a 1.5 mm board a little larger than the copper, then raises the traces another 1.5 mm. A foil sheet can be pressed onto those traces.
 
 ### Voxel G-code preview
 

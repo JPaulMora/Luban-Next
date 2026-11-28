@@ -22,7 +22,8 @@ const log = logger('worker:generateToolPath');
 // tool width, in the same coordinate frame.
 const prepareGerberToolpath = (modelInfo) => {
     const uploadName = modelInfo.uploadName || '';
-    if (!/\.gerber\.svg$/i.test(uploadName)) {
+    // Laser follows the copper picture. The clearance offset is a milling cut.
+    if (modelInfo.headType !== 'cnc' || !/\.gerber\.svg$/i.test(uploadName)) {
         return null;
     }
     const jsonName = uploadName.replace(/\.gerber\.svg$/i, '.copper.json');

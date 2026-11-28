@@ -8,6 +8,9 @@ import STLExporter from '../../shared/lib/STL/STLExporter';
 import { BufferGeometryUtils } from '../../shared/lib/BufferGeometryUtils';
 import DataStorage from '../DataStorage';
 import { removeSpecialChars } from '../../shared/lib/utils';
+import { isGerberFilename } from '../../shared/lib/gerber/extensions';
+import { parseGerber } from '../../shared/lib/gerber/parseGerber';
+import { stencilStl } from '../../shared/lib/gerber/stencil';
 import { generateRandomPathName } from '../../shared/lib/random-utils';
 
 function flatGroup(object) {
@@ -83,8 +86,30 @@ function loadModel(file, format, separateGroup, Loader) {
         });
     });
 }
+function gerberStencilFile(file) {
+    const text = fs.readFileSync(path.resolve(file.path), 'utf8');
+    const parsed = parseGerber(text);
+    const stl = stencilStl(parsed.paths);
+    const filename = file.name.replace(/\.[^.]+$/i, '.stl');
+    const filePath = `${DataStorage.tmpDir}/${generateRandomPathName(filename)}`;
+    fs.writeFileSync(filePath, stl);
+    return {
+        filename,
+        filePath,
+        children: [],
+    };
+}
+
 function convertFileToSTL(file, separateGroup = false) {
     return new Promise((resolve, reject) => {
+        if (separateGroup && isGerberFilename(file.name)) {
+            try {
+                resolve(gerberStencilFile(file));
+            } catch (error) {
+                reject(error);
+            }
+            return;
+        }
         if (file.name.toLowerCase().endsWith('.amf')) {
             loadModel(file, 'amf', separateGroup, AMFLoader).then(resolve).catch(reject);
         } else if (file.name.toLowerCase().endsWith('.3mf')) {

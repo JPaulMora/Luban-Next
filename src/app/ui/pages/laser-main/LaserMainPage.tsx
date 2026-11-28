@@ -4,7 +4,7 @@ import { shallowEqual, useDispatch, useSelector } from 'react-redux';
 import { withRouter } from 'react-router-dom';
 import { Machine } from '@snapmaker/luban-platform';
 
-import { HEAD_LASER, PROCESS_MODE_GREYSCALE, PROCESS_MODE_VECTOR } from '../../../constants';
+import { HEAD_LASER } from '../../../constants';
 import { actions as editorActions } from '../../../flux/editor';
 import { actions as projectActions } from '../../../flux/project';
 import { RootState } from '../../../flux/index.def';
@@ -28,12 +28,14 @@ import Workspace from '../Workspace';
 import StarterGuide from './StarterGuide';
 import JobSetupModal from './modals/JobSetupModal';
 import ProjectOversizeMessage from './modals/ProjectOversizeMessage';
+import { gerberAcceptList } from '../../../../shared/lib/gerber/extensions';
+import { getUploadModeByFilename } from '../../../lib/units';
 import { SnapmakerRayMachine } from '../../../machines';
 import { LaserWorkspaceRay } from '../laser-workspace-ray';
 import { PageMode } from '../PageMode';
 import MaterialTestConfigurations from '../../views/MaterialTestConfigurations/MaterialTestConfigurations';
 
-const ACCEPT = '.svg, .png, .jpg, .jpeg, .bmp, .dxf';
+const ACCEPT = `.svg, .png, .jpg, .jpeg, .bmp, .dxf, ${gerberAcceptList()}`;
 const pageHeadType = HEAD_LASER;
 
 interface LaserMainPageProps {
@@ -184,11 +186,8 @@ const LaserMainPage: React.FC<LaserMainPageProps> = ({ location }) => {
     };
     const actions = {
         onDropAccepted: (file) => {
-            let mode = PROCESS_MODE_GREYSCALE;
             const extname = path.extname(file.name).toLowerCase();
-            if (extname === '.svg' || extname === '.dxf') {
-                mode = PROCESS_MODE_VECTOR;
-            }
+            const mode = getUploadModeByFilename(file.name);
             if (extname === '.stl' || extname === '.3mf' || extname === '.amf') {
                 dispatch(editorActions.cutModel(HEAD_LASER, file, () => {
                     modal({

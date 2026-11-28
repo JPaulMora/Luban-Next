@@ -10,14 +10,14 @@ const Dialog = {
         let extensions = ['snap3dp', 'snaplzr', 'snapcnc'];
         switch (type) { // substring '/3dp' to '3dp'
             case 'printing':
-                extensions = ['stl', 'obj', '3mf', 'amf'];
+                extensions = ['stl', 'obj', '3mf', 'amf']
+                    .concat(GERBER_EXTENSIONS.map((ext) => ext.slice(1)));
                 break;
             case 'laser-rotate':
-                extensions = ['svg', 'png', 'jpg', 'jpeg', 'bmp', 'dxf'];
+                extensions = ['svg', 'png', 'jpg', 'jpeg', 'bmp', 'dxf']
+                    .concat(GERBER_EXTENSIONS.map((ext) => ext.slice(1)));
                 break;
             case 'laser':
-                extensions = ['svg', 'png', 'jpg', 'jpeg', 'bmp', 'dxf', 'stl', '3mf', 'amf'];
-                break;
             case 'cnc':
                 extensions = ['svg', 'png', 'jpg', 'jpeg', 'bmp', 'dxf', 'stl', '3mf', 'amf']
                     .concat(GERBER_EXTENSIONS.map((ext) => ext.slice(1)));
