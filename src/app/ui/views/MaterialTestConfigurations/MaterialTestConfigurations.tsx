@@ -23,6 +23,7 @@ import {
     getMaterialTestPresets,
     initialMaterialTestForm,
     materialTestStorageKey,
+    MaterialTestPattern,
     MaterialTestPresetId,
 } from './materialTestPresets';
 
@@ -44,7 +45,17 @@ const MaterialTestConfigurations: React.FC<MaterialTestConfigurationsProps> = ({
         editorStore.get(materialTestStorageKey(toolHeadIdentifier))
     ));
 
-    const [currentToolDefinition, setCurrentToolDefinition] = useState(getDefaultDefinition(toolDefinitions));
+    const [currentToolDefinition, setCurrentToolDefinition] = useState(() => {
+        const definition = getDefaultDefinition(toolDefinitions);
+        if (initialForm.pattern !== 'speed' || !definition?.settings) {
+            return definition;
+        }
+        const next = _.cloneDeep(definition);
+        if (next.settings.path_type) next.settings.path_type.default_value = 'path';
+        if (next.settings.constant_power_mode) next.settings.constant_power_mode.default_value = true;
+        return next;
+    });
+    const [pattern, setPattern] = useState<MaterialTestPattern>(initialForm.pattern);
 
     /**
      *
@@ -83,6 +94,7 @@ const MaterialTestConfigurations: React.FC<MaterialTestConfigurationsProps> = ({
             if (newSettings.dot_with_compensation) newSettings.dot_with_compensation.default_value = gcodeConfig?.dotWithCompensation;
             if (newSettings.scanning_pre_accel_ratio) newSettings.scanning_pre_accel_ratio.default_value = gcodeConfig?.scanningPreAccelRatio;
             if (newSettings.scanning_offset) newSettings.scanning_offset.default_value = gcodeConfig?.scanningOffset;
+            if (pattern === 'speed' && newSettings.path_type) newSettings.path_type.default_value = 'path';
         }
         setCurrentToolDefinition(activeToolDefinition);
     };
@@ -114,8 +126,31 @@ const MaterialTestConfigurations: React.FC<MaterialTestConfigurationsProps> = ({
         editorStore.set(materialTestStorageKey(toolHeadIdentifier), JSON.stringify({
             ...nFormData,
             preset: activePreset,
+            pattern,
         }));
     };
+    const setDefinitionValue = (key: string, value: string | boolean) => {
+        setCurrentToolDefinition((current) => {
+            if (!current?.settings?.[key] || current.settings[key].default_value === value) {
+                return current;
+            }
+            const next = _.cloneDeep(current);
+            next.settings[key].default_value = value;
+            return next;
+        });
+    };
+    useEffect(() => {
+        if (pattern === 'speed') {
+            setDefinitionValue('path_type', 'path');
+            setDefinitionValue('constant_power_mode', true);
+        } else {
+            setDefinitionValue('path_type', 'fill');
+            setDefinitionValue('constant_power_mode', false);
+        }
+        form.setFieldsValue(formData);
+        // Refill fields that mount when the pattern changes. formData is the latest values for that change.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [pattern]);
     const applyPreset = (presetId: MaterialTestPresetId) => {
         const preset = getMaterialTestPreset(toolHeadIdentifier, presetId);
         const currentFields = Object.fromEntries(
@@ -197,7 +232,13 @@ const MaterialTestConfigurations: React.FC<MaterialTestConfigurationsProps> = ({
                 for (const key of Object.keys(currentToolDefinition.settings)) {
                     gcodeConfig[toHump(key)] = currentToolDefinition.settings[key].default_value;
                 }
-                if (gcodeConfig.pathType === 'fill') {
+                if (pattern === 'speed') {
+                    gcodeConfig.pathType = 'path';
+                    gcodeConfig.multiPassEnabled = true;
+                    if (!(Number(gcodeConfig.multiPasses) > 0)) {
+                        gcodeConfig.multiPasses = 1;
+                    }
+                } else if (gcodeConfig.pathType === 'fill') {
                     gcodeConfig.multiPassEnabled = false;
                     gcodeConfig.multiPasses = 1;
                 } else {
@@ -207,9 +248,13 @@ const MaterialTestConfigurations: React.FC<MaterialTestConfigurationsProps> = ({
             }
             form.validateFields()
                 .then((values) => {
-                    const nFormData = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value !== null && value !== undefined && value !== '' ? Number(value) : formData[key]]));
+                    const parsed = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value !== null && value !== undefined && value !== '' ? Number(value) : formData[key]]));
+                    const nFormData = { ...formData, ...parsed };
                     saveFormData(nFormData); // 保存数据到 localStorage
-                    dispatch(editorActions.createElementAndGenToolPath(HEAD_LASER, nFormData, gcodeConfig, toolParams));
+                    const generate = pattern === 'speed'
+                        ? editorActions.createCutSpeedPattern
+                        : editorActions.createElementAndGenToolPath;
+                    dispatch(generate(HEAD_LASER, nFormData, gcodeConfig, toolParams));
                 })
                 .catch((error) => {
                     console.error('Validation Failed:', error);
@@ -283,6 +328,8 @@ const MaterialTestConfigurations: React.FC<MaterialTestConfigurationsProps> = ({
                         presets={presets}
                         activePreset={activePreset}
                         onPresetChange={applyPreset}
+                        pattern={pattern}
+                        onPatternChange={setPattern}
                         setCurrentToolDefinition={(definition) => actions.setToolDefinitionAndRemember(definition)}
                         gcodeConfig={gcodeConfig}
                         toolDefinitions={toolDefinitions}

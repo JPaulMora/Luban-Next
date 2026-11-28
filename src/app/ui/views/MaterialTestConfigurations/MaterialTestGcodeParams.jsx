@@ -22,6 +22,7 @@ class MaterialTestGcodeParams extends PureComponent {
         zOffsetEnabled: PropTypes.bool,
         halfDiodeModeEnabled: PropTypes.bool,
         auxiliaryAirPumpEnabled: PropTypes.bool,
+        cutSpeed: PropTypes.bool,
     };
 
     state = {
@@ -36,6 +37,7 @@ class MaterialTestGcodeParams extends PureComponent {
             zOffsetEnabled = true,
             halfDiodeModeEnabled = false,
             auxiliaryAirPumpEnabled = false,
+            cutSpeed = false,
         } = this.props;
 
         const allDefinition = LASER_DEFAULT_GCODE_PARAMETERS_DEFINITION;
@@ -55,7 +57,7 @@ class MaterialTestGcodeParams extends PureComponent {
             });
         }
 
-        const pathType = allDefinition.pathType.default_value;
+        const pathType = cutSpeed ? 'path' : allDefinition.pathType.default_value;
         const movementMode = allDefinition.movementMode.default_value;
         const multiPasses = allDefinition.multiPasses.default_value;
         const fixedPowerEnabled = allDefinition.fixedPowerEnabled.default_value;
@@ -159,23 +161,25 @@ class MaterialTestGcodeParams extends PureComponent {
 
         return (
             <React.Fragment>
-                <div>
-                    <div className="border-bottom-normal padding-bottom-4 margin-vertical-16">
-                        <SvgIcon
-                            name="TitleSetting"
-                            type={['static']}
-                            size={24}
+                {!cutSpeed && (
+                    <div>
+                        <div className="border-bottom-normal padding-bottom-4 margin-vertical-16">
+                            <SvgIcon
+                                name="TitleSetting"
+                                type={['static']}
+                                size={24}
+                            />
+                            <span>{i18n._('Preset')}</span>
+                        </div>
+                        <ToolParameters
+                            settings={laserDefinitionMethod}
+                            updateToolConfig={this.props.updateToolConfig}
+                            updateGcodeConfig={this.props.updateGcodeConfig}
+                            toolPath={{ type: TOOLPATH_TYPE_VECTOR }}
+                            styleSize="large"
                         />
-                        <span>{i18n._('Preset')}</span>
                     </div>
-                    <ToolParameters
-                        settings={laserDefinitionMethod}
-                        updateToolConfig={this.props.updateToolConfig}
-                        updateGcodeConfig={this.props.updateGcodeConfig}
-                        toolPath={{ type: TOOLPATH_TYPE_VECTOR }}
-                        styleSize="large"
-                    />
-                </div>
+                )}
                 {(pathType === 'fill') && (
                     <div>
                         <div className="border-bottom-normal padding-bottom-4 margin-vertical-16">
@@ -212,7 +216,7 @@ class MaterialTestGcodeParams extends PureComponent {
                         styleSize="large"
                     />
                 </div>
-                {/*路径*/}
+                {/* 路径*/}
                 {pathType === 'path' && (
                     <div>
                         <div className="border-bottom-normal padding-bottom-4 margin-vertical-16">

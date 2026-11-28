@@ -10,8 +10,10 @@ import {
     LEVEL_ONE_POWER_LASER_FOR_ORIGINAL,
     LEVEL_TWO_POWER_LASER_FOR_ORIGINAL,
 } from '../../../machines/snapmaker-original-toolheads';
+import { CUT_SPEED_DEFAULTS } from './cutSpeedPattern';
 
 export type MaterialTestPresetId = 'engrave' | 'cut';
+export type MaterialTestPattern = 'grid' | 'speed';
 
 export interface MaterialTestRange {
     speedMin: number;
@@ -105,17 +107,21 @@ function numericFields(record: Record<string, unknown>): Record<string, number> 
 
 export function initialMaterialTestForm(toolhead: string, savedRaw: string | null): {
     preset: MaterialTestPresetId;
+    pattern: MaterialTestPattern;
     values: Record<string, number>;
 } {
     const presets = getMaterialTestPresets(toolhead);
     const fallback = presets[0];
+    const defaults = {
+        ...MATERIAL_TEST_GRID_DEFAULTS,
+        ...fallback.range,
+        ...CUT_SPEED_DEFAULTS,
+    };
     if (!savedRaw) {
         return {
             preset: fallback.id,
-            values: {
-                ...MATERIAL_TEST_GRID_DEFAULTS,
-                ...fallback.range,
-            },
+            pattern: 'grid',
+            values: defaults,
         };
     }
 
@@ -128,9 +134,9 @@ export function initialMaterialTestForm(toolhead: string, savedRaw: string | nul
     const savedPreset = presets.find((item) => item.id === parsed.preset) || fallback;
     return {
         preset: savedPreset.id,
+        pattern: parsed.pattern === 'speed' ? 'speed' : 'grid',
         values: {
-            ...MATERIAL_TEST_GRID_DEFAULTS,
-            ...savedPreset.range,
+            ...defaults,
             ...numericFields(parsed),
         },
     };

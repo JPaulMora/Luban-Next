@@ -88,6 +88,14 @@ import askSvgColorImport from '../../ui/pages/laser-main/svgImportPopup';
 import { getModelColorPalette } from '../../toolpaths/utils';
 import i18n from '../../lib/i18n';
 import { isGerberFilename } from '../../../shared/lib/gerber/extensions';
+import {
+    CUT_SPEED_MAX_LINES,
+    cutSpeedSeries,
+    labelMarkFromRange,
+    layoutCutSpeedCard,
+    svgPathFromCard,
+} from '../../ui/views/MaterialTestConfigurations/cutSpeedPattern';
+import { getMaterialTestPreset } from '../../ui/views/MaterialTestConfigurations/materialTestPresets';
 
 
 declare type HeadType = 'laser' | 'cnc';
@@ -2177,6 +2185,190 @@ export const actions = {
         dispatch(operationHistoryActions.setOperations(headType, operations));
         progress(1);
         dispatch(baseActions.render(headType));
+    },
+
+    createCutSpeedPattern: (headType, params, gcodeConfig, toolParams) => async (dispatch, getState) => {
+        const series = cutSpeedSeries(params.cutSpeedMin, params.cutSpeedMax, params.cutSpeedStep);
+        if (series.invalid) {
+            toast(makeSceneToast('warning', i18n._('key-Laser/MaterialTest-CutSpeedBounds')));
+            return;
+        }
+        if (series.truncated) {
+            toast(makeSceneToast('warning', i18n._('key-Laser/MaterialTest-CutSpeedTooMany', {
+                maxLines: CUT_SPEED_MAX_LINES
+            })));
+            return;
+        }
+        const lineLength = Number(params.cutLineLength);
+        const lineSpacing = Number(params.cutLineSpacing);
+        if (!(lineLength >= 5) || !(lineSpacing >= 1)) {
+            toast(makeSceneToast('warning', i18n._('key-Laser/MaterialTest-CutSpeedLength')));
+            return;
+        }
+
+        const layout = layoutCutSpeedCard({
+            speeds: series.speeds,
+            lineLength,
+            lineSpacing,
+        });
+        const state = getState();
+        const { progressStatesManager, modelGroup, SVGActions, toolPathGroup, coordinateMode, coordinateSize, materials } = state[headType];
+        const origin: Origin = state[headType].origin;
+        if (layout.width > coordinateSize.x || layout.height > coordinateSize.y) {
+            toast(makeSceneToast('warning', i18n._('key-Laser/MaterialTest-CutSpeedWorkspace')));
+            return;
+        }
+
+        dispatch(actions.resetProcessState(headType));
+        if (!progressStatesManager.inProgress()) {
+            progressStatesManager.startProgress(PROCESS_STAGE.CNC_LASER_PROCESS_IMAGE, [1]);
+        } else {
+            progressStatesManager.startNextStep();
+        }
+        const progress = (p) => {
+            if (p === 1) {
+                progressStatesManager.finishProgress(true);
+            }
+            if (p === -1) {
+                progressStatesManager.finishProgress(false);
+                p = 1;
+            }
+            dispatch(actions.updateState(headType, {
+                stage: STEP_STAGE.CNC_LASER_PROCESSING_IMAGE,
+                progress: progressStatesManager.updateProgress(STEP_STAGE.CNC_LASER_PROCESSING_IMAGE, p)
+            }));
+        };
+
+        const position = {
+            x: SVGActions.size.x + coordinateMode.setting.sizeMultiplyFactor.x * coordinateSize.x / 2 - layout.width / 2,
+            y: SVGActions.size.y - coordinateMode.setting.sizeMultiplyFactor.y * coordinateSize.y / 2 + layout.height / 2
+        };
+        const mark = labelMarkFromRange(getMaterialTestPreset(state.machine?.toolHead?.laserToolhead || '', 'engrave').range);
+        const baseConfig = { ...gcodeConfig };
+        const passes = Math.max(1, Math.round(Number(baseConfig.multiPasses)) || 1);
+        const backupModels = [];
+        const cutOverrides = {
+            pathType: 'path',
+            multiPassEnabled: true,
+            multiPasses: passes,
+            fixedPower: 100,
+            fixedPowerEnabled: true,
+            constantPowerMode: baseConfig.constantPowerMode !== false,
+        };
+
+        const attach = async (element) => {
+            const model = await SVGActions.createModelFromElement(element);
+            if (model) {
+                backupModels.push(model);
+            }
+            return model;
+        };
+        const saveCut = (models, name, overrides) => {
+            const toolPath = toolPathGroup.createToolPath({ materials, origin, models });
+            if (!toolPath) {
+                return;
+            }
+            toolPath.name = name;
+            toolPath.gcodeConfig = {
+                ...baseConfig,
+                fixedPowerEnabled: true,
+                ...overrides,
+            };
+            toolPath.toolParams = toolParams;
+            if (toolPathGroup.getToolPath(toolPath.id)) {
+                toolPathGroup.updateToolPath(toolPath.id, toolPath, { materials, origin });
+            } else {
+                toolPathGroup.saveToolPath(toolPath, { materials, origin }, false);
+            }
+        };
+        const createText = async (text, cardX, cardY) => {
+            const svg = SVGActions.svgContentGroup.addSVGElement({
+                element: 'text',
+                attr: {
+                    x: position.x + cardX,
+                    y: position.y - cardY,
+                    'font-size': layout.labelFont,
+                    'font-family': 'Helvetica LT Pro',
+                    style: 'Regular',
+                    alignment: 'left',
+                    textContent: text,
+                    height: layout.labelFont,
+                }
+            });
+            return attach(svg);
+        };
+        const createPath = async (points, close) => {
+            const svg = SVGActions.svgContentGroup.addSVGElement({
+                element: 'path',
+                attr: {
+                    id: `graph-${uuid()}`,
+                    d: svgPathFromCard(position.x, position.y, points, close),
+                    fill: 'none',
+                    'fill-opacity': 0,
+                    stroke: '#000000',
+                    'stroke-width': 0.2,
+                }
+            });
+            return attach(svg);
+        };
+
+        try {
+            progress(0.05);
+            const labelModels = [];
+            const header = await createText('mm/min', layout.labelX, layout.headerY);
+            if (header) {
+                labelModels.push(header);
+            }
+            for (let i = 0; i < layout.lines.length; i++) {
+                const line = layout.lines[i];
+                const label = await createText(`${line.speed}`, layout.labelX, line.y);
+                if (label) {
+                    labelModels.push(label);
+                }
+                progress(0.05 + ((i + 1) / layout.lines.length) * 0.25);
+            }
+            if (labelModels.length > 0) {
+                saveCut(labelModels, 'Speed labels', {
+                    pathType: 'fill',
+                    movementMode: 'greyscale-line',
+                    direction: materials.isRotate ? 'Vertical' : 'Horizontal',
+                    fillInterval: 0.14,
+                    multiPassEnabled: false,
+                    multiPasses: 1,
+                    workSpeed: mark.speed,
+                    fixedPower: mark.power,
+                    constantPowerMode: true,
+                });
+            }
+            progress(0.4);
+
+            for (let i = 0; i < layout.lines.length; i++) {
+                const line = layout.lines[i];
+                const model = await createPath([[line.x1, line.y], [line.x2, line.y]], false);
+                if (model) {
+                    saveCut([model], `${line.speed} mm/min`, {
+                        ...cutOverrides,
+                        workSpeed: line.speed,
+                    });
+                }
+                progress(0.4 + ((i + 1) / layout.lines.length) * 0.55);
+            }
+
+            const operation = new AddMaterialTestGenerate({
+                toolPathGroup,
+                modelGroup,
+                svgActions: SVGActions,
+                models: backupModels
+            });
+            const operations = new CompoundOperation();
+            operations.push(operation);
+            dispatch(operationHistoryActions.setOperations(headType, operations));
+            progress(1);
+            dispatch(baseActions.render(headType));
+        } catch (error) {
+            log.error(error);
+            progress(-1);
+        }
     },
 
     selectAllElements: headType => async (dispatch, getState) => {

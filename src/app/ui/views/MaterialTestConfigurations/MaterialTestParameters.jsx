@@ -29,6 +29,8 @@ class MaterialTestParameters extends PureComponent {
         })).isRequired,
         activePreset: PropTypes.string.isRequired,
         onPresetChange: PropTypes.func.isRequired,
+        pattern: PropTypes.oneOf(['grid', 'speed']).isRequired,
+        onPatternChange: PropTypes.func.isRequired,
 
         activeMachine: PropTypes.object,
         toolHeadIdentifier: PropTypes.string,
@@ -91,7 +93,7 @@ class MaterialTestParameters extends PureComponent {
     };
 
     render() {
-        const { activeMachine, toolHeadIdentifier, form, presets, activePreset, onPresetChange } = this.props;
+        const { activeMachine, toolHeadIdentifier, form, presets, activePreset, onPresetChange, pattern, onPatternChange } = this.props;
 
         const speedFormItems = [
             { name: 'rectRows', label: i18n._('key_ui-views-MaterialTestModal-FormComponent-rowCount'), component: <InputNumber className={formStyles.input} min={1} max={11} name="rectRows" /> },
@@ -147,13 +149,57 @@ class MaterialTestParameters extends PureComponent {
                 component: <InputNumber controls={false} className={formStyles.input} min={0} max={100} name="rectColGap" />
             },
         ];
+        const cutSpeedFields = [
+            {
+                name: 'cutSpeedMin',
+                suffix: 'mm/min',
+                label: i18n._('key_ui-views-MaterialTestModal-FormComponent-min'),
+                component: <InputNumber controls={false} className={formStyles.input} min={1} max={30000} name="cutSpeedMin" />
+            },
+            {
+                name: 'cutSpeedMax',
+                suffix: 'mm/min',
+                label: i18n._('key_ui-views-MaterialTestModal-FormComponent-max'),
+                component: <InputNumber controls={false} className={formStyles.input} min={1} max={30000} name="cutSpeedMax" />
+            },
+            {
+                name: 'cutSpeedStep',
+                suffix: 'mm/min',
+                label: i18n._('key_ui-views-MaterialTestModal-FormComponent-step'),
+                component: <InputNumber controls={false} className={formStyles.input} min={1} max={30000} name="cutSpeedStep" />
+            },
+            {
+                name: 'cutLineLength',
+                suffix: 'mm',
+                label: i18n._('key_ui-views-MaterialTestModal-FormComponent-lineLength'),
+                component: <InputNumber controls={false} className={formStyles.input} min={5} max={120} name="cutLineLength" />
+            },
+            {
+                name: 'cutLineSpacing',
+                suffix: 'mm',
+                label: i18n._('key_ui-views-MaterialTestModal-FormComponent-spacing'),
+                component: <InputNumber controls={false} className={formStyles.input} min={1} max={40} name="cutLineSpacing" />
+            },
+        ];
         const zOffsetEnabled = activeMachine.metadata.size.z > 0;
         const halfDiodeModeEnabled = includes([L40WLaserToolModule.identifier], toolHeadIdentifier);
         const auxiliaryAirPumpEnabled = includes([L20WLaserToolModule.identifier, L40WLaserToolModule.identifier], toolHeadIdentifier);
         return (
             <React.Fragment>
                 <div className="border-default-grey-1 border-radius-8 padding-vertical-8 padding-horizontal-16">
-                    {presets.length > 1 && (
+                    <Radio.Group
+                        className={formStyles['preset-group']}
+                        value={pattern}
+                        onChange={(event) => onPatternChange(event.target.value)}
+                    >
+                        <Radio.Button value="grid">
+                            {i18n._('key_ui-views-MaterialTestModal-FormComponent-grid')}
+                        </Radio.Button>
+                        <Radio.Button value="speed">
+                            {i18n._('key_ui-views-MaterialTestModal-FormComponent-cutSpeed')}
+                        </Radio.Button>
+                    </Radio.Group>
+                    {pattern === 'grid' && presets.length > 1 && (
                         <Radio.Group
                             className={formStyles['preset-group']}
                             value={activePreset}
@@ -167,21 +213,12 @@ class MaterialTestParameters extends PureComponent {
                         </Radio.Group>
                     )}
                     <Form id="formIDataBox" form={form} labelCol={{ span: 12 }} wrapperCol={{ span: 12 }}>
-                        <Row gutter={24}>
-                            <Col span={12}>
-                                <div className={formStyles['title-box']}>
-                                    <div>
-                                        <SvgIcon
-                                            name="TitleSetting"
-                                            type={['static']}
-                                            size={24}
-                                        />
-                                        {i18n._('key_ui-views-MaterialTestModal-FormComponent-rows')}
-                                    </div>
-                                    <div className={formStyles['title-box-name']}>{i18n._('key_ui-views-MaterialTestModal-FormComponent-speed')}</div>
-                                </div>
-                                <Divider className={formStyles.divider} />
-                                {speedFormItems.map((item) => (
+                        {pattern === 'speed' ? (
+                            <div>
+                                <p className={formStyles.hint}>
+                                    {i18n._('key_ui-views-MaterialTestModal-FormComponent-cutSpeedHint')}
+                                </p>
+                                {cutSpeedFields.map((item) => (
                                     <div className={formStyles['input-box']} key={item.name}>
                                         <Form.Item name={item.name} key={item.label} label={<span className={formStyles['input-label']}>{item.label}</span>} colon={false} className={formStyles['form-item']}>
                                             {item.component}
@@ -189,32 +226,58 @@ class MaterialTestParameters extends PureComponent {
                                         <div className={formStyles['input-suffix']}>{item.suffix}</div>
                                     </div>
                                 ))}
-                            </Col>
-                            <Col span={12}>
-                                <div className={formStyles['title-box']}>
-                                    <div>
-                                        <SvgIcon
-                                            name="TitleSetting"
-                                            type={['static']}
-                                            size={24}
-                                        />
-                                        {i18n._('key_ui-views-MaterialTestModal-FormComponent-columns')}
+                            </div>
+                        ) : (
+                            <Row gutter={24}>
+                                <Col span={12}>
+                                    <div className={formStyles['title-box']}>
+                                        <div>
+                                            <SvgIcon
+                                                name="TitleSetting"
+                                                type={['static']}
+                                                size={24}
+                                            />
+                                            {i18n._('key_ui-views-MaterialTestModal-FormComponent-rows')}
+                                        </div>
+                                        <div className={formStyles['title-box-name']}>{i18n._('key_ui-views-MaterialTestModal-FormComponent-speed')}</div>
                                     </div>
-                                    <div className={formStyles['title-box-name']}>{i18n._('key_ui-views-MaterialTestModal-FormComponent-power')}</div>
-                                </div>
-                                <Divider className={formStyles.divider} />
-                                {powerFormItems.map((item) => (
-                                    <div className={formStyles['input-box']} key={item.name}>
-                                        <Form.Item name={item.name} key={item.label} label={<span className={formStyles['input-label']}>{item.label}</span>} colon={false} className={formStyles['form-item']}>
-                                            {item.component}
-                                        </Form.Item>
-                                        <div className={formStyles['input-suffix']}>{item.suffix}</div>
+                                    <Divider className={formStyles.divider} />
+                                    {speedFormItems.map((item) => (
+                                        <div className={formStyles['input-box']} key={item.name}>
+                                            <Form.Item name={item.name} key={item.label} label={<span className={formStyles['input-label']}>{item.label}</span>} colon={false} className={formStyles['form-item']}>
+                                                {item.component}
+                                            </Form.Item>
+                                            <div className={formStyles['input-suffix']}>{item.suffix}</div>
+                                        </div>
+                                    ))}
+                                </Col>
+                                <Col span={12}>
+                                    <div className={formStyles['title-box']}>
+                                        <div>
+                                            <SvgIcon
+                                                name="TitleSetting"
+                                                type={['static']}
+                                                size={24}
+                                            />
+                                            {i18n._('key_ui-views-MaterialTestModal-FormComponent-columns')}
+                                        </div>
+                                        <div className={formStyles['title-box-name']}>{i18n._('key_ui-views-MaterialTestModal-FormComponent-power')}</div>
                                     </div>
-                                ))}
-                            </Col>
-                        </Row>
+                                    <Divider className={formStyles.divider} />
+                                    {powerFormItems.map((item) => (
+                                        <div className={formStyles['input-box']} key={item.name}>
+                                            <Form.Item name={item.name} key={item.label} label={<span className={formStyles['input-label']}>{item.label}</span>} colon={false} className={formStyles['form-item']}>
+                                                {item.component}
+                                            </Form.Item>
+                                            <div className={formStyles['input-suffix']}>{item.suffix}</div>
+                                        </div>
+                                    ))}
+                                </Col>
+                            </Row>
+                        )}
                     </Form>
                     <MaterialTestGcodeParams
+                        cutSpeed={pattern === 'speed'}
                         gcodeConfig={this.props.gcodeConfig}
                         activeToolDefinition={this.props.activeToolDefinition}
                         updateGcodeConfig={this.actions.updateGcodeConfig}
