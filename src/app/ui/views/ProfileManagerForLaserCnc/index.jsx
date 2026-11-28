@@ -195,7 +195,7 @@ function ProfileManager({
         },
         onSelectCategory: (category) => {
             const { definitionForManager, isCategorySelected, renamingStatus } = definitionState;
-            if (isCategorySelected && category === definitionForManager.category) {
+            if (isCategorySelected && definitionForManager && category === definitionForManager.category) {
                 return;
             }
             if (renamingStatus) {
@@ -204,12 +204,28 @@ function ProfileManager({
             const activeToolCategory = currentDefinitions.current.find(d => {
                 return d.category === category;
             });
+            // A copy updates the store before this list re-renders, so the
+            // category on screen may not be in currentDefinitions yet.
+            if (!activeToolCategory) {
+                return;
+            }
             const selectedSettingDefaultValue = outsideActions.getDefaultDefinition(activeToolCategory.definitionId);
             setDefinitionState({
                 definitionForManager: activeToolCategory,
                 selectedName: activeToolCategory.category,
                 isCategorySelected: true,
                 selectedSettingDefaultValue: selectedSettingDefaultValue
+            });
+        },
+        selectCreatedDefinition: (definition, categorySelected) => {
+            if (!definition) {
+                return;
+            }
+            setDefinitionState({
+                definitionForManager: definition,
+                isCategorySelected: categorySelected,
+                selectedName: categorySelected ? definition.category : definition.name,
+                selectedSettingDefaultValue: outsideActions.getDefaultDefinition(definition.definitionId)
             });
         },
         foldCategory: (category) => {
@@ -271,7 +287,7 @@ function ProfileManager({
                 category: isCustom ? '' : newDefinition.category,
                 i18nCategory: isCustom ? '' : newDefinition.i18nCategory
             }, newName, isCategorySelected, isCreate);
-            if (isCustom) {
+            if (isCustom && res) {
                 res.category = i18n._(KEY_DEFAULT_CATEGORY_CUSTOM);
                 res.i18nCategory = '';
             }
@@ -337,32 +353,30 @@ function ProfileManager({
                                 if (isCategorySelected) {
                                     newName = data.categoryName;
                                     const newDefinition = await actions.createManagerDefinition(newDefinitionForManager, newName, isCategorySelected);
-                                    actions.onSelectCategory(newDefinition.category);
+                                    actions.selectCreatedDefinition(newDefinition, true);
                                 } else {
                                     newDefinitionForManager.category = data.categoryName;
                                     newDefinitionForManager.i18nCategory = data.categoryI18n;
                                     newName = data.itemName;
                                     const newDefinition = await actions.createManagerDefinition(newDefinitionForManager, newName, isCategorySelected);
-                                    actions.onSelectDefinitionById(newDefinition.definitionId, newDefinition.name);
+                                    actions.selectCreatedDefinition(newDefinition, false);
                                 }
+                            } else if (data.createType === 'Category') {
+                                newDefinitionForManager.category = data.categoryName;
+                                newDefinitionForManager.i18nCategory = data.categoryI18n;
+                                newName = data.categoryName;
+                                newDefinitionForManager.settings = {};
+                                const newDefinition = await actions.createManagerDefinition(newDefinitionForManager, newName, data.createType === 'Category', isCreate);
+                                actions.selectCreatedDefinition(newDefinition, true);
                             } else {
-                                if (data.createType === 'Category') {
-                                    newDefinitionForManager.category = data.categoryName;
-                                    newDefinitionForManager.i18nCategory = data.categoryI18n;
-                                    newName = data.categoryName;
-                                    newDefinitionForManager.settings = {};
-                                    const newDefinition = await actions.createManagerDefinition(newDefinitionForManager, newName, data.createType === 'Category', isCreate);
-                                    actions.onSelectCategory(newDefinition.category);
-                                } else {
-                                    newDefinitionForManager.category = data.categoryName;
-                                    newDefinitionForManager.i18nCategory = data.categoryI18n;
-                                    newName = data.itemName;
-                                    if (Object.keys(newDefinitionForManager.settings).length === 0) {
-                                        newDefinitionForManager.settings = cloneDeep(allDefinitions[0].settings);
-                                    }
-                                    const newDefinition = await actions.createManagerDefinition(newDefinitionForManager, newName, data.createType === 'Category', isCreate);
-                                    actions.onSelectDefinitionById(newDefinition.definitionId, newDefinition.name);
+                                newDefinitionForManager.category = data.categoryName;
+                                newDefinitionForManager.i18nCategory = data.categoryI18n;
+                                newName = data.itemName;
+                                if (Object.keys(newDefinitionForManager.settings).length === 0) {
+                                    newDefinitionForManager.settings = cloneDeep(allDefinitions[0].settings);
                                 }
+                                const newDefinition = await actions.createManagerDefinition(newDefinitionForManager, newName, data.createType === 'Category', isCreate);
+                                actions.selectCreatedDefinition(newDefinition, false);
                             }
                         }}
                     >

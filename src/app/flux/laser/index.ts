@@ -692,13 +692,15 @@ export const actions = {
             name: i18n._('key-default_category-Default Material'),
             settings: toolDefinitions[0]?.settings
         }]
-            : state.toolDefinitions.filter(d => d.category === oldCategory);
+            : toolDefinitions.filter(d => d.category === oldCategory);
         for (let i = 0; i < definitionsWithSameCategory.length; i++) {
-            const newDefinition = definitionsWithSameCategory[i];
-            newDefinition.category = newCategoryName;
-            newDefinition.i18nCategory = '';
-            const definitionId = `${newDefinition.definitionId}${timestamp()}`;
-            newDefinition.definitionId = definitionId;
+            const source = definitionsWithSameCategory[i];
+            const newDefinition = {
+                ...source,
+                category: newCategoryName,
+                i18nCategory: '',
+                definitionId: `${source.definitionId}${timestamp()}`
+            };
             const createdDefinition = await definitionManager.createDefinition(newDefinition);
             if (createdDefinition) {
                 allDupliateDefinitions.push(createdDefinition);
