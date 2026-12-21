@@ -446,6 +446,9 @@ export default class CNCToolPathGenerator extends EventEmitter {
 
         const { positionX, positionY, positionZ } = transformation;
 
+        // The SVG parser keeps path coordinates in viewBox units, not viewport units.
+        svg.width = svg.viewBox[2];
+        svg.height = svg.viewBox[3];
         this._processSVG(svg, modelInfo);
 
         // radius needed to carve to `targetDepth`
