@@ -12,6 +12,7 @@ interface CreateOptions {
     name: string;
     address: string;
     port?: string;
+    serialNumber?: string;
     baudRate?: number;
     protocol?: string;
 }
@@ -41,6 +42,9 @@ export class MachineAgent extends EventEmitter {
     private addByUser: boolean = false;
 
     public port: string; // for serial machine, it's serial port path
+
+    public serialNumber?: string;
+
     public baudRate: number = 0;
 
     // TODO: creation methods
@@ -51,6 +55,7 @@ export class MachineAgent extends EventEmitter {
         agent.name = options.name;
         agent.address = options.address;
         agent.port = options.port;
+        agent.serialNumber = options.serialNumber;
         agent.baudRate = options?.baudRate;
         agent.protocol = options?.protocol || ''; // unknown protocol
 

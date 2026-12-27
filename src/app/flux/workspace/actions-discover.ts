@@ -93,6 +93,7 @@ const init = () => (dispatch, getState) => {
                             name: object.port,
                             address: '',
                             port: object.port,
+                            serialNumber: object.serialNumber,
                             baudRate,
                             protocol: object.protocol,
                         });
