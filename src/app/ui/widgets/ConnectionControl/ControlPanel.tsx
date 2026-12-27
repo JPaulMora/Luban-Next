@@ -17,6 +17,7 @@ import ABPositionButtonGroup from './ABPositionButtonGroup';
 import styles from './styles.styl';
 import { SnapmakerRayMachine } from '../../../machines';
 import { L2WLaserToolModule } from '../../../machines/snapmaker-2-toolheads';
+import WorkOriginBookmarks from './WorkOriginBookmarks';
 
 interface MoveOptions {
     X?: number;
@@ -29,11 +30,18 @@ interface ControlPanelProps {
     isNotInWorkspace: boolean
     workPosition: {
         isFourAxis: boolean;
-        x: number;
-        y: number;
-        z: number;
-        b: number;
+        x: number | string;
+        y: number | string;
+        z: number | string;
+        b: number | string;
     };
+    originOffset: {
+        x: number | string;
+        y: number | string;
+        z: number | string;
+        b?: number | string;
+    };
+    onGoToPosition: (position: { x: number; y: number; z: number; b: number | null }) => void;
     enableShortcut?:boolean
     disabled?: boolean;
     state: {
@@ -76,12 +84,21 @@ interface ControlPanelProps {
  * Control Panel.
  */
 const ControlPanel: React.FC<ControlPanelProps> = (props) => {
-    const { workPosition, disabled = true, actions, isNotInWorkspace, enableShortcut, canABPosition } = props;
+    const {
+        workPosition,
+        originOffset,
+        onGoToPosition,
+        disabled = true,
+        actions,
+        isNotInWorkspace,
+        enableShortcut,
+        canABPosition
+    } = props;
     const enableBAxis = workPosition.isFourAxis;
 
     const { headType, toolHead } = useSelector((state: RootState) => state.workspace);
     const server: MachineAgent = useSelector((state: RootState) => state.workspace.server);
-    const { activeMachine, originOffset } = useSelector((state: RootState) => state.workspace);
+    const { activeMachine } = useSelector((state: RootState) => state.workspace);
     const RayWorkArea = { X: 600, Y: 400 };
     const RayWorkAreaOffset = { X: 0, Y: 0 };
 
@@ -339,6 +356,15 @@ const ControlPanel: React.FC<ControlPanelProps> = (props) => {
             </div>
 
             <JogDistance {...props} isConnectedRay={isConnectedRay} />
+            {!isNotInWorkspace && (
+                <WorkOriginBookmarks
+                    workPosition={workPosition}
+                    originOffset={originOffset}
+                    headType={headType}
+                    disabled={disabled}
+                    onGoToPosition={onGoToPosition}
+                />
+            )}
         </div>
     );
 };

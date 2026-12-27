@@ -15,7 +15,7 @@ import { RootState } from '../../../flux/index.def';
 import { actions as widgetsActions } from '../../../flux/widget';
 import { actions as workspaceActions } from '../../../flux/workspace';
 import { MachineAgent } from '../../../flux/workspace/MachineAgent';
-import { sequenceGoToOrigin } from '../../../lib/goToOriginSequence';
+import { sequenceGoToOrigin, sequenceGoToPosition } from '../../../lib/goToOriginSequence';
 import usePrevious from '../../../lib/hooks/previous';
 import i18n from '../../../lib/i18n';
 import { originMoveNeedsConfirm } from '../../../lib/originPlausibility';
@@ -87,6 +87,7 @@ const Control: React.FC<ConnectionControlProps> = ({ widgetId, isNotInWorkspace,
         workflowStatus,
         workPosition,
         originOffset,
+        machineSize,
         // gcodeAxisWorkRange: boundingBox,
         gcodeFile
     } = useSelector((state: RootState) => state.workspace);
@@ -242,6 +243,49 @@ const Control: React.FC<ConnectionControlProps> = ({ widgetId, isNotInWorkspace,
                 Modal.confirm({
                     title: i18n._('key-Workspace/Control/MotionButton-Go To Work Origin'),
                     content: i18n._('The head will move down to the saved work origin. Make sure the path is clear.'),
+                    onOk: run,
+                });
+                return;
+            }
+            run();
+        },
+        goToPosition: (position) => {
+            const offset = headType === HEAD_PRINTING ? { x: 0, y: 0, z: 0, b: 0 } : originOffset;
+            const machinePosition = {
+                x: Number(position.x),
+                y: Number(position.y),
+                z: Number(position.z),
+                b: position.b === null ? null : Number(position.b)
+            };
+            const target = {
+                x: machinePosition.x + Number(offset.x || 0),
+                y: machinePosition.y + Number(offset.y || 0),
+                z: machinePosition.z + Number(offset.z || 0),
+                ...(workPosition.isFourAxis && Number.isFinite(machinePosition.b)
+                    ? { b: machinePosition.b + Number(offset.b || 0) }
+                    : {})
+            };
+            if (![machinePosition.x, machinePosition.y, machinePosition.z].every(Number.isFinite)) {
+                Modal.error({ title: i18n._('key-Workspace/Control/OriginBookmark-Position unavailable') });
+                return;
+            }
+            const outsideWorkRange = (['x', 'y', 'z'] as const).some((axis) => {
+                const value = machinePosition[axis];
+                const maximum = Number(machineSize[axis]);
+                return maximum > 0 && (value < 0 || value > maximum);
+            });
+            if (outsideWorkRange) {
+                Modal.error({ title: i18n._('key-Workspace/Control/OriginBookmark-Position outside machine range') });
+                return;
+            }
+
+            const currentMachineZ = Number(workPosition.z) - Number(offset.z || 0);
+            const lines = sequenceGoToPosition(workPosition, target, state.jogSpeed);
+            const run = () => actions.executeGcode(lines.join('\n'));
+            if (originMoveNeedsConfirm({ currentZ: currentMachineZ, targetZ: machinePosition.z })) {
+                Modal.confirm({
+                    title: i18n._('key-Workspace/Control/OriginBookmark-Go to saved position'),
+                    content: i18n._('key-Workspace/Control/OriginBookmark-Descent warning'),
                     onOk: run,
                 });
                 return;
@@ -491,6 +535,7 @@ const Control: React.FC<ConnectionControlProps> = ({ widgetId, isNotInWorkspace,
                 isNotInWorkspace={isNotInWorkspace}
                 runBoundary={runBoundary}
                 canABPosition={canABPosition}
+                onGoToPosition={actions.goToPosition}
             />
         </div>
     );
